@@ -4,46 +4,42 @@
 
 - [Introduction](#introduction)
 - [Features](#features)
-- [Installation](#installation)
+- [Quickstart (Automated Setup)](#quickstart-automated-setup)
+- [Manual Installation & Key Setup](#manual-installation--key-setup)
 - [Environment Configuration (`.env`)](#environment-configuration-env)
-- [Usage & Options](#usage--options)
-- [Examples](#examples)
+- [Real-World Use Cases](#real-world-use-cases)
+- [CLI Options Reference](#cli-options-reference)
 - [Migrating from Legacy RSA to ML-KEM](#migrating-from-legacy-rsa-to-ml-kem)
-- [Runtime Secret Decryption](#runtime-secret-decryption)
+- [Runtime Secret Decryption in Python](#runtime-secret-decryption-in-python)
 - [License](#license)
 
 ## <a name="introduction"></a>Introduction
 
-Lockerpy is a post-quantum encryption tool written in Python. By default, it protects symmetric **AES-256** data encryption keys using **ML-KEM** (Kyber, NIST FIPS 203 — `ML-KEM-768` and `ML-KEM-1024`) paired with **HKDF-SHA256** and **AES-256-GCM** key wrapping via `liboqs`. Legacy **RSA-OAEP** (4096-bit) remains supported for backward compatibility and seamless key migration.
+Lockerpy (`locker`) is a post-quantum encryption CLI and Python library. By default, it protects symmetric **AES-256** data encryption keys using **ML-KEM** (Kyber, NIST FIPS 203 — `ML-KEM-768` and `ML-KEM-1024`) paired with **HKDF-SHA256** and **AES-256-GCM** key wrapping via `liboqs`. Legacy **RSA-OAEP** (4096-bit) remains supported for backward compatibility and seamless key migration.
 
-Files are compressed with `gzip` before symmetric encryption to reduce storage overhead. Data remains encrypted at rest on disk, and decrypted secrets or file payloads are processed in memory at runtime.
+Files are compressed with `gzip` before encryption to reduce storage overhead. Data remains encrypted at rest on disk, and decrypted content can be streamed directly to `stdout` or piped into other commands without ever touching disk.
 
 ## <a name="features"></a>Features
 
-- **Post-Quantum Key Encapsulation (Default)**: Generate `ML-KEM-768` (default) or `ML-KEM-1024` key pairs and wrap/unwrap symmetric AES keys with authenticated HKDF + AES-256-GCM.
-- **Self-Describing Key Blobs**: All PQC key and wrapped-key files include a versioned binary header (`LKPQ`) encoding the algorithm and key type.
-- **Legacy RSA Compatibility & Migration**: Decrypt existing RSA-wrapped AES keys or migrate them to ML-KEM without re-encrypting your data files.
-- **File & Batch Encryption**: Compress and encrypt/decrypt single files, shell globs, or batch path lists.
-- **In-Memory Runtime Secrets**: Decrypt `.env.gz.enc` secrets directly into `os.environ` at application startup without writing plaintext to disk.
+- **One-Command Node Provisioning**: `installer.sh` creates the Python virtual environment, compiles `liboqs` natively for `x86_64` or `aarch64` (with optional `--cross-compile`), and installs a global `locker` CLI command in `/usr/local/bin/locker`.
+- **Automated PQC Key Bootstrap**: `create_keys.sh` generates an `ML-KEM-768` key pair, creates and wraps a 256-bit AES key, configures `.env`, and runs an end-to-end encryption/decryption self-test.
+- **Post-Quantum Key Encapsulation (Default)**: Uses `ML-KEM-768` or `ML-KEM-1024` with self-describing versioned binary headers (`LKPQ`).
+- **Zero-Footprint `stdout` Streaming**: Decrypt secrets directly to `stdout` for piping (`| tail`, `| copy`, `| jq`) or use `-s` to restore files to disk.
+- **Glob & Batch Processing**: Encrypt or decrypt multiple files at once using shell wildcards (`accounts/*.json`) or file lists.
+- **In-Memory Runtime Secrets**: Load `.env.gz.enc` secrets directly into `os.environ` inside Python applications without writing plaintext `.env` files to disk.
 
-## <a name="installation"></a>Installation
+## <a name="quickstart-automated-setup"></a>Quickstart (Automated Setup)
 
-### 1. Build `liboqs` (Required for ML-KEM)
+Clone the repository, run `installer.sh` to install the global `locker` command, and run `create_keys.sh` to generate your post-quantum keys and configure `.env`:
 
-Lockerpy uses `liboqs-python` backed by a native `liboqs` shared library (`0.17.0`).
-
-**On `x86_64` Ubuntu/Debian:**
 ```bash
-sudo apt-get update -y
-sudo apt-get install -y cmake ninja-build git build-essential libssl-dev
+git clone [https://github.com/AndresNeron/lockerpy.git](https://github.com/AndresNeron/lockerpy.git)
+cd lockerpy
 
-mkdir -p ~/GitHub && cd ~/GitHub
-git clone --depth 1 --branch 0.17.0 [https://github.com/open-quantum-safe/liboqs.git](https://github.com/open-quantum-safe/liboqs.git)
-cmake -S liboqs -B liboqs/build -GNinja \
-  -DBUILD_SHARED_LIBS=ON \
-  -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
-  -DOQS_BUILD_ONLY_LIB=ON \
-  -DCMAKE_INSTALL_PREFIX="$HOME/_oqs"
-cmake --build liboqs/build -j$(nproc)
-cmake --install liboqs/build
+# 1. Create the virtual environment, build liboqs, and install /usr/local/bin/locker
+chmod +x installer.sh create_keys.sh
+./installer.sh
+
+# 2. Generate ML-KEM + AES keys, populate .env, and run an end-to-end self-test
+./create_keys.sh
 ```
