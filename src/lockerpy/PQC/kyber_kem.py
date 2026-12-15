@@ -11,12 +11,24 @@
 # + kind) so the algorithm can be changed later without breaking old blobs.
 
 import os
+import io
+import sys
 import base64
+import contextlib
 
-import oqs
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+# liboqs-python prints status lines to stdout on import, which would corrupt
+# decrypted output when piping. Capture them, drop the known harmless one,
+# and send anything else to stderr so real warnings stay visible.
+_buf = io.StringIO()
+with contextlib.redirect_stdout(_buf):
+    import oqs
+for _line in _buf.getvalue().splitlines():
+    if "faulthandler is disabled" not in _line:
+        print(_line, file=sys.stderr)
 
 MAGIC = b"LKPQ"
 VERSION = 1
