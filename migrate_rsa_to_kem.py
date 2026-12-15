@@ -14,10 +14,33 @@
 
 import os
 import sys
+import platform
 import argparse
 from dotenv import load_dotenv, dotenv_values
 
 load_dotenv()
+
+
+def configure_oqs_env():
+    """Point liboqs-python to an existing precompiled ~/_oqs or ~/_oqs_arm64 install."""
+    if os.environ.get("OQS_INSTALL_PATH"):
+        return
+
+    arch = platform.machine().lower()
+    candidates = ["~/_oqs_arm64", "~/_oqs"] if arch in ("aarch64", "arm64") else ["~/_oqs"]
+
+    for candidate in candidates:
+        install_dir = os.path.expanduser(candidate)
+        lib_dir = os.path.join(install_dir, "lib")
+        if os.path.isdir(lib_dir) and any(f.startswith("liboqs") for f in os.listdir(lib_dir)):
+            os.environ["OQS_INSTALL_PATH"] = install_dir
+            ld_path = os.environ.get("LD_LIBRARY_PATH", "")
+            if lib_dir not in ld_path.split(":"):
+                os.environ["LD_LIBRARY_PATH"] = f"{lib_dir}:{ld_path}" if ld_path else lib_dir
+            return
+
+
+configure_oqs_env()
 
 from lockerpy.utils.keywrap import resolve_paths, unwrap_symmetric_key
 from lockerpy.PQC.kyber_kem import (
