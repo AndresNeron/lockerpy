@@ -43,6 +43,8 @@ sudo chmod +x "$WRAPPER_PATH"
 
 # We also need to compile and distribute the necessary binaries for liboqs-python dependency
 install_dependency(){
+	sudo apt-get install -y cmake ninja-build git build-essential libssl-dev
+
 	git clone --depth 1 https://github.com/open-quantum-safe/liboqs.git
 	cmake -S liboqs -B liboqs/build -GNinja \
 	  -DBUILD_SHARED_LIBS=ON \
