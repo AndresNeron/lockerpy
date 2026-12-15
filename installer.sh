@@ -45,7 +45,9 @@ sudo chmod +x "$WRAPPER_PATH"
 install_dependency(){
 	sudo apt-get install -y cmake ninja-build git build-essential libssl-dev
 
-	git clone --depth 1 https://github.com/open-quantum-safe/liboqs.git
+	cd ~/GitHub
+	rm -rf liboqs ~/_oqs        # only your own build artifacts, safe to remove
+	git clone --depth 1 --branch 0.17.0 https://github.com/open-quantum-safe/liboqs.git
 	cmake -S liboqs -B liboqs/build -GNinja \
 	  -DBUILD_SHARED_LIBS=ON \
 	  -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
