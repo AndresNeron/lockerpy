@@ -4,3 +4,4 @@ dotenv==0.9.9
 pycparser==2.23
 pycryptodome==3.23.0
 python-dotenv==1.2.3
+liboqs-python==0.17.0
