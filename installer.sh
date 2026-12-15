@@ -41,25 +41,87 @@ sudo sed -i "s|__PYTHON_MODULE__|$PYTHON_MODULE|g" "$WRAPPER_PATH"
 
 sudo chmod +x "$WRAPPER_PATH"
 
-# We also need to compile and distribute the necessary binaries for liboqs-python dependency
-install_dependency(){
-	sudo apt-get update -y
-	sudo apt-get install -y cmake ninja-build git build-essential libssl-dev
-	sudo apt install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+# Compile and distribute the necessary binaries for liboqs-python dependency
+install_dependency() {
+    local arch
+    local cross_compile=false
+    arch=$(uname -m)
 
-	cd ~/GitHub
-	rm -rf liboqs/build ~/_oqs_arm64
-	cmake -S liboqs -B liboqs/build -GNinja \
-	  -DCMAKE_SYSTEM_NAME=Linux \
-	  -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
-	  -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
-	  -DBUILD_SHARED_LIBS=ON \
-	  -DOQS_USE_OPENSSL=OFF \
-	  -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
-	  -DOQS_BUILD_ONLY_LIB=ON \
-	  -DCMAKE_INSTALL_PREFIX="$HOME/_oqs_arm64"
-	cmake --build liboqs/build -j$(nproc)
-	cmake --install liboqs/build
+    for arg in "$@"; do
+        case "$arg" in
+            --cross-compile)
+                cross_compile=true
+                ;;
+            *)
+                echo "Unknown argument: $arg" >&2
+                return 1
+                ;;
+        esac
+    done
+
+    sudo apt-get update -y
+    sudo apt-get install -y cmake ninja-build git build-essential libssl-dev
+
+    if [ "$cross_compile" = true ]; then
+        if [ "$arch" != "x86_64" ]; then
+            echo "Error: --cross-compile is only supported from an x86_64 host (current: $arch)." >&2
+            return 1
+        fi
+        sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+    fi
+
+    mkdir -p "$HOME/GitHub"
+    cd "$HOME/GitHub" || return 1
+
+    # Clean clone if missing or re-fetching
+    rm -rf liboqs
+    git clone --depth 1 --branch 0.17.0 https://github.com/open-quantum-safe/liboqs.git
+
+    case "$arch" in
+        x86_64)
+            echo "Building native x86_64 into $HOME/_oqs..."
+            rm -rf liboqs/build "$HOME/_oqs"
+            cmake -S liboqs -B liboqs/build -GNinja \
+              -DBUILD_SHARED_LIBS=ON \
+              -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
+              -DOQS_BUILD_ONLY_LIB=ON \
+              -DCMAKE_INSTALL_PREFIX="$HOME/_oqs"
+            nice -n 19 cmake --build liboqs/build -j1
+            cmake --install liboqs/build
+
+            if [ "$cross_compile" = true ]; then
+                echo "Cross-compiling aarch64 into $HOME/_oqs_arm64..."
+                rm -rf liboqs/build "$HOME/_oqs_arm64"
+                cmake -S liboqs -B liboqs/build -GNinja \
+                  -DCMAKE_SYSTEM_NAME=Linux \
+                  -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+                  -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
+                  -DBUILD_SHARED_LIBS=ON \
+                  -DOQS_USE_OPENSSL=OFF \
+                  -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
+                  -DOQS_BUILD_ONLY_LIB=ON \
+                  -DCMAKE_INSTALL_PREFIX="$HOME/_oqs_arm64"
+                cmake --build liboqs/build -j"$(nproc)"
+                cmake --install liboqs/build
+            fi
+            ;;
+        aarch64|arm64)
+            echo "Building native aarch64 into $HOME/_oqs..."
+            rm -rf liboqs/build "$HOME/_oqs"
+            cmake -S liboqs -B liboqs/build -GNinja \
+              -DBUILD_SHARED_LIBS=ON \
+              -DOQS_USE_OPENSSL=OFF \
+              -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
+              -DOQS_BUILD_ONLY_LIB=ON \
+              -DCMAKE_INSTALL_PREFIX="$HOME/_oqs"
+            cmake --build liboqs/build -j"$(nproc)"
+            cmake --install liboqs/build
+            ;;
+        *)
+            echo "Unsupported architecture: $arch" >&2
+            return 1
+            ;;
+    esac
 }
 
 echo "==> Installation complete! '$APP_NAME' is now available globally."
