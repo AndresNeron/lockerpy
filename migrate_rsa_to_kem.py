@@ -15,7 +15,7 @@
 import os
 import sys
 import argparse
-from dotenv import load_dotenv
+from dotenv import load_dotenv, dotenv_values
 
 load_dotenv()
 
@@ -43,6 +43,28 @@ def write_new_atomic(path, data):
     with os.fdopen(fd, "wb") as f:
         f.write(data)
     os.replace(tmp, path)
+
+
+def ensure_env_vars(env_path, entries):
+    """Append missing KEY=VALUE entries to .env without modifying existing lines."""
+    existing = dotenv_values(env_path) if os.path.exists(env_path) else {}
+    missing = {k: v for k, v in entries.items() if k not in existing}
+    if not missing:
+        print(f"[+] {env_path} already contains all required PQC variables.")
+        return
+
+    needs_newline = False
+    if os.path.exists(env_path) and os.path.getsize(env_path) > 0:
+        with open(env_path, "rb") as f:
+            f.seek(-1, os.SEEK_END)
+            needs_newline = f.read(1) != b"\n"
+
+    with open(env_path, "a", encoding="utf-8") as f:
+        if needs_newline:
+            f.write("\n")
+        for k, v in missing.items():
+            f.write(f"{k}={v}\n")
+    print(f"[+] Appended {', '.join(missing.keys())} to {env_path}")
 
 
 def main():
@@ -102,11 +124,12 @@ def main():
             sys.exit(1)
         print("[+] Round-trip verification OK.")
 
-    print("\nEnsure your .env has these (keep the existing RSA_KEY_PATH / AES_KEY_PATH lines):")
-    print("  LOCKER_BACKEND=pqc")
-    print(f"  PQC_PRIVATE_KEY_PATH={os.path.abspath(private_path)}")
-    print(f"  PQC_PUBLIC_KEY_PATH={os.path.abspath(public_path)}")
-    print(f"  AES_PQC_KEY_PATH={os.path.abspath(new_enc)}")
+    ensure_env_vars(".env", {
+        "LOCKER_BACKEND": "pqc",
+        "PQC_PRIVATE_KEY_PATH": os.path.abspath(private_path),
+        "PQC_PUBLIC_KEY_PATH": os.path.abspath(public_path),
+        "AES_PQC_KEY_PATH": os.path.abspath(new_enc),
+    })
 
 
 if __name__ == "__main__":
