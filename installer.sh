@@ -41,4 +41,16 @@ sudo sed -i "s|__PYTHON_MODULE__|$PYTHON_MODULE|g" "$WRAPPER_PATH"
 
 sudo chmod +x "$WRAPPER_PATH"
 
+# We also need to compile and distribute the necessary binaries for liboqs-python dependency
+install_dependency(){
+	git clone --depth 1 https://github.com/open-quantum-safe/liboqs.git
+	cmake -S liboqs -B liboqs/build -GNinja \
+	  -DBUILD_SHARED_LIBS=ON \
+	  -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
+	  -DOQS_BUILD_ONLY_LIB=ON \
+	  -DCMAKE_INSTALL_PREFIX="$HOME/_oqs"
+	nice -n 19 cmake --build liboqs/build -j1
+	cmake --install liboqs/build
+}
+
 echo "==> Installation complete! '$APP_NAME' is now available globally."

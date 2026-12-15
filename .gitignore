@@ -24,3 +24,4 @@ dist/
 # Virtual environments
 cipherEnv/
 Vault
+keys/

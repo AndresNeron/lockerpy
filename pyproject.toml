@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lockerpy"
-version = "1.0.0"
-description = "A Python-based encryption application utilizing AES and RSA algorithms."
+version = "1.1.0"
+description = "A Python-based encryption application utilizing AES, with ML-KEM (Kyber) post-quantum key wrapping and legacy RSA support."
 readme = "README.md"
 requires-python = ">=3.8"
 dependencies = [
@@ -13,6 +13,8 @@ dependencies = [
     "cryptography>=44.0.0",
     "pycparser>=2.22",
     "pycryptodome>=3.21.0",
+    "python-dotenv>=1.0.0",
+    "liboqs-python>=0.10.0",
 ]
 
 [project.scripts]
