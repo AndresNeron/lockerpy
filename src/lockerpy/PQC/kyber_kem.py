@@ -14,11 +14,34 @@ import os
 import io
 import sys
 import base64
+import platform
 import contextlib
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+
+def _configure_oqs_env():
+    """Point liboqs-python to a precompiled ~/_oqs or ~/_oqs_arm64 directory if present."""
+    if os.environ.get("OQS_INSTALL_PATH"):
+        return
+
+    arch = platform.machine().lower()
+    candidates = ["~/_oqs_arm64", "~/_oqs"] if arch in ("aarch64", "arm64") else ["~/_oqs"]
+
+    for candidate in candidates:
+        install_dir = os.path.expanduser(candidate)
+        lib_dir = os.path.join(install_dir, "lib")
+        if os.path.isdir(lib_dir) and any(f.startswith("liboqs") for f in os.listdir(lib_dir)):
+            os.environ["OQS_INSTALL_PATH"] = install_dir
+            ld_path = os.environ.get("LD_LIBRARY_PATH", "")
+            if lib_dir not in ld_path.split(":"):
+                os.environ["LD_LIBRARY_PATH"] = f"{lib_dir}:{ld_path}" if ld_path else lib_dir
+            return
+
+
+_configure_oqs_env()
 
 # liboqs-python prints status lines to stdout on import, which would corrupt
 # decrypted output when piping. Capture them, drop the known harmless one,
