@@ -59,14 +59,44 @@ install_dependency() {
         esac
     done
 
-    sudo apt-get update -y
-    sudo apt-get install -y cmake ninja-build git build-essential libssl-dev
+    has_liboqs() {
+        local dir="$1/lib"
+        [ -d "$dir" ] && compgen -G "$dir/liboqs*" >/dev/null
+    }
 
     if [ "$cross_compile" = true ]; then
         if [ "$arch" != "x86_64" ]; then
             echo "Error: --cross-compile is only supported from an x86_64 host (current: $arch)." >&2
             return 1
         fi
+    else
+        case "$arch" in
+            x86_64)
+                if has_liboqs "$HOME/_oqs"; then
+                    echo "==> Precompiled x86_64 liboqs already exists at $HOME/_oqs, skipping build."
+                    return 0
+                fi
+                ;;
+            aarch64|arm64)
+                if has_liboqs "$HOME/_oqs_arm64"; then
+                    echo "==> Precompiled aarch64 liboqs already exists at $HOME/_oqs_arm64, skipping build."
+                    return 0
+                elif has_liboqs "$HOME/_oqs"; then
+                    echo "==> Precompiled aarch64 liboqs already exists at $HOME/_oqs, skipping build."
+                    return 0
+                fi
+                ;;
+            *)
+                echo "Unsupported architecture: $arch" >&2
+                return 1
+                ;;
+        esac
+    fi
+
+    sudo apt-get update -y
+    sudo apt-get install -y cmake ninja-build git build-essential libssl-dev
+
+    if [ "$cross_compile" = true ]; then
         sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
     fi
 
@@ -123,5 +153,7 @@ install_dependency() {
             ;;
     esac
 }
+
+install_dependency
 
 echo "==> Installation complete! '$APP_NAME' is now available globally."
