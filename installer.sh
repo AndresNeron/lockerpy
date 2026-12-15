@@ -43,17 +43,22 @@ sudo chmod +x "$WRAPPER_PATH"
 
 # We also need to compile and distribute the necessary binaries for liboqs-python dependency
 install_dependency(){
+	sudo apt-get update -y
 	sudo apt-get install -y cmake ninja-build git build-essential libssl-dev
+	sudo apt install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
 
 	cd ~/GitHub
-	rm -rf liboqs ~/_oqs        # only your own build artifacts, safe to remove
-	git clone --depth 1 --branch 0.17.0 https://github.com/open-quantum-safe/liboqs.git
+	rm -rf liboqs/build ~/_oqs_arm64
 	cmake -S liboqs -B liboqs/build -GNinja \
+	  -DCMAKE_SYSTEM_NAME=Linux \
+	  -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+	  -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
 	  -DBUILD_SHARED_LIBS=ON \
+	  -DOQS_USE_OPENSSL=OFF \
 	  -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
 	  -DOQS_BUILD_ONLY_LIB=ON \
-	  -DCMAKE_INSTALL_PREFIX="$HOME/_oqs"
-	nice -n 19 cmake --build liboqs/build -j1
+	  -DCMAKE_INSTALL_PREFIX="$HOME/_oqs_arm64"
+	cmake --build liboqs/build -j$(nproc)
 	cmake --install liboqs/build
 }
 
