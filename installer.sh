@@ -13,8 +13,8 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ -e /etc/main_user ]; then
 	CUSTOM_HOME=$(cat /etc/main_user)
-elif
-	CUSTOM_HOME=$HOME
+else
+	CUSTOM_HOME="$HOME"
 fi
 
 echo "==> Creating virtual environment ($VENV_NAME)..."
