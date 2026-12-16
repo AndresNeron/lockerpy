@@ -27,6 +27,8 @@ if [ -f "$PROJECT_DIR/requirements.txt" ]; then
     pip install -r "$PROJECT_DIR/requirements.txt"
 fi
 
+pip install -e "$CUSTOM_HOME/GitHub/lockerpy"
+
 echo "==> Generating global wrapper script..."
 WRAPPER_PATH="/usr/local/bin/$APP_NAME"
 
