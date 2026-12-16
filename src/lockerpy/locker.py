@@ -27,10 +27,11 @@ load_dotenv(dotenv_path=env_path)
 
 # Personal packages
 from lockerpy.utils.colors import Colors
-from lockerpy.utils.keywrap import get_backend, resolve_paths, unwrap_symmetric_key
+from lockerpy.utils.clipboard import copy_last_value
+from lockerpy.AES.decryption_aes import aes_decrypt_file
 from lockerpy.RSA.encryption_rsa import rsa_generate_keys, rsa_encrypt_path
 from lockerpy.AES.encryption_aes import aes_generate_key, aes_encrypt_file
-from lockerpy.AES.decryption_aes import aes_decrypt_file
+from lockerpy.utils.keywrap import get_backend, resolve_paths, unwrap_symmetric_key
 
 
 # Function to parse command-line arguments
@@ -62,10 +63,28 @@ def parse_arguments():
     parser.add_argument("-ae",  "--aes_encrypt", nargs="*", metavar="FILE", help="\t\tFiles to encrypt using AES algorithm and decrypted symmetric key.")
     parser.add_argument("-ad",  "--aes_decrypt", nargs="*", metavar="FILE", help="\t\tFiles to decrypt using AES algorithm.")
 
+    parser.add_argument("-c",   "--copy",        action="store_true", help="\t\tCopy the last JSON value of one decrypted file to the clipboard.")
     parser.add_argument("-s",   "--save",        action="store_true", help="\t\tSave decrypted content to disk, delete encrypted file, instead of printing to stdout.")
     parser.add_argument("-v",   "--verbose",     action="store_true", help="\t\tEnable verbose logging output to stdout.")
 
-    return parser.parse_args()
+    args = parser.parse_args()
+
+    if args.copy:
+        files = list(args.aes_decrypt or [])
+        if args.path:
+            files.append(args.path)
+        decrypting = any(v is not None for v in (args.aes_decrypt, args.kem_decrypt, args.rsa_decrypt))
+        if (not decrypting or len(files) != 1 or args.save or args.list is not None
+                or args.aes_encrypt is not None):
+            parser.error("-c needs exactly one file to decrypt and cannot be combined with -s, -ae or -l")
+
+    return args
+
+
+# Report an error: shown in verbose mode, and always with -c so a stale clipboard is not pasted unnoticed
+def report_error(args, message):
+    if args.verbose or args.copy:
+        print(Colors.RED + message + Colors.R, file=sys.stderr)
 
 
 # Delete old path for preserving the encrypted o decrypted version
@@ -98,8 +117,9 @@ def aes_treat_file(args, symmetric_key, path, enc_path, is_encryption):
     verbose = args.verbose
 
     if path and not os.path.exists(path):
-        if verbose:
-            print(Colors.RED + f"[-] Skipping (path not found): {path}" + Colors.R)
+        report_error(args, f"[-] Skipping (path not found): {path}")
+        if args.copy:
+            sys.exit(1)
         return
 
     ## Case for encrypting using AES and decrypted symmetric key.
@@ -114,6 +134,9 @@ def aes_treat_file(args, symmetric_key, path, enc_path, is_encryption):
         decrypted_content = aes_decrypt_file(symmetric_key, path)
 
         if decrypted_content is None:
+            if args.copy:
+                report_error(args, f"[-] Decryption failed, clipboard not updated: {path}")
+                sys.exit(1)
             return
 
         try:
@@ -121,8 +144,14 @@ def aes_treat_file(args, symmetric_key, path, enc_path, is_encryption):
             with gzip.GzipFile(fileobj=BytesIO(decrypted_content)) as gz:
                 decompressed_content = gz.read()
 
+            # If the copy flag (-c) is enabled, only the last JSON value goes to the clipboard
+            if args.copy:
+                copy_last_value(decompressed_content)
+                if verbose:
+                    print(Colors.GREEN + "[!] Last value copied to clipboard." + Colors.R)
+
             # If the save flag (-s) is enabled, write to disk and remove encrypted source
-            if args.save:
+            elif args.save:
                 if path.endswith(".enc"):
                     output_file_path = path[:-4]  # removes .enc -> filename.json.gz (or filename.json)
                 elif path.endswith(".bin"):
@@ -150,8 +179,9 @@ def aes_treat_file(args, symmetric_key, path, enc_path, is_encryption):
                     print(decompressed_content.decode('utf-8'), end="")
 
         except Exception as e:
-            if verbose:
-                print(Colors.RED + f"[-] Error processing {path}: {e}" + Colors.R)
+            report_error(args, f"[-] Error processing {path}: {e}")
+            if args.copy:
+                sys.exit(1)
 
 
 # Decide which backend to use and which explicit path overrides apply
@@ -252,20 +282,18 @@ def main():
         try:
             private_key_path, enc_path = resolve_paths(backend, private_override, enc_override)
         except ValueError as e:
-            if verbose:
-                print(Colors.RED + f"[x] Error ({backend} backend): {e}" + Colors.R)
+            report_error(args, f"[x] Error ({backend} backend): {e}")
             sys.exit(1)
 
         if not os.path.exists(enc_path) or not os.path.exists(private_key_path):
-            if verbose:
-                print(Colors.RED + f"[x] Invalid input paths for {backend} key unwrapping.\nWrapped Key: {enc_path}\nPrivate Key: {private_key_path}" + Colors.R)
+            report_error(args, f"[x] Invalid input paths for {backend} key unwrapping.\nWrapped Key: {enc_path}\nPrivate Key: {private_key_path}")
             sys.exit(1)
 
         # Recover the symmetric key with the selected backend
         try:
             symmetric_key = unwrap_symmetric_key(backend, private_key_path, enc_path)
         except Exception as e:
-            print(Colors.RED + f"[x] Key unwrapping failed ({backend} backend): {e}" + Colors.R)
+            print(Colors.RED + f"[x] Key unwrapping failed ({backend} backend): {e}" + Colors.R, file=sys.stderr)
             sys.exit(1)
 
         if verbose:
