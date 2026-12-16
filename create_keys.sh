@@ -1,6 +1,6 @@
 #!/bin/bash
 # First-time key setup for a new node. Defaults to post-quantum (ML-KEM / Kyber).
-# Safe to re-run: existing keys are never overwritten and existing .env lines are kept.
+# Safe to re-run: valid matching keypairs are preserved; orphaned/half-generated keys are repaired.
 set -euo pipefail
 
 # --- CONFIGURATION ---
@@ -21,19 +21,28 @@ PQC_PUBLIC="${PQC_BASE}_kem.pub"
 AES_PLAIN="$AES_DIR/aes_key_pqc"           # temporary plaintext, deleted after wrapping
 AES_WRAPPED="$AES_PLAIN.enc"               # AES key wrapped with ML-KEM
 
-if ! command -v locker >/dev/null 2>&1; then
+LOCKER_BIN="$(command -v locker || true)"
+if [ -z "$LOCKER_BIN" ]; then
     echo "[x] 'locker' not found. Run ./installer.sh first."
     exit 1
 fi
+if [ ! -x "$LOCKER_BIN" ]; then
+    echo "[x] '$LOCKER_BIN' is not executable. Run: sudo chmod +x $LOCKER_BIN"
+    exit 1
+fi
 
-# Create directories where keys will live (private keys outside the source tree)
+# Create directories where keys will live
 mkdir -p "$AES_DIR" "$PQC_DIR"
 chmod 700 "$PQC_DIR"
 
-# Create ML-KEM key pair
-if [ -f "$PQC_PRIVATE" ] || [ -f "$PQC_PUBLIC" ]; then
+# Create ML-KEM key pair (only skip if BOTH private and public keys exist)
+if [ -f "$PQC_PRIVATE" ] && [ -f "$PQC_PUBLIC" ]; then
     echo "==> ML-KEM keys already exist, skipping generation."
 else
+    if [ -f "$PQC_PRIVATE" ] || [ -f "$PQC_PUBLIC" ]; then
+        echo "==> Incomplete ML-KEM key pair detected, cleaning up orphaned files..."
+        rm -f "$PQC_PRIVATE" "$PQC_PUBLIC" "$AES_WRAPPED"
+    fi
     echo "==> Generating $KEM_ALG key pair..."
     locker -kg "$PQC_BASE" -ka "$KEM_ALG"
 fi
