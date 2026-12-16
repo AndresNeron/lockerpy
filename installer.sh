@@ -11,6 +11,12 @@ PYTHON_MODULE="lockerpy.locker"       # Python module entry point for python3 -m
 # Determine absolute project path from where installer is run
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+if [ -e /etc/main_user ]; then
+	CUSTOM_HOME=$(cat /etc/main_user)
+elif
+	CUSTOM_HOME=$HOME
+fi
+
 echo "==> Creating virtual environment ($VENV_NAME)..."
 virtualenv "$PROJECT_DIR/$VENV_NAME" --python=3
 
@@ -72,17 +78,17 @@ install_dependency() {
     else
         case "$arch" in
             x86_64)
-                if has_liboqs "$HOME/_oqs"; then
-                    echo "==> Precompiled x86_64 liboqs already exists at $HOME/_oqs, skipping build."
+                if has_liboqs "$CUSTOM_HOME/_oqs"; then
+                    echo "==> Precompiled x86_64 liboqs already exists at $CUSTOM_HOME/_oqs, skipping build."
                     return 0
                 fi
                 ;;
             aarch64|arm64)
-                if has_liboqs "$HOME/_oqs_arm64"; then
-                    echo "==> Precompiled aarch64 liboqs already exists at $HOME/_oqs_arm64, skipping build."
+                if has_liboqs "$CUSTOM_HOME/_oqs_arm64"; then
+                    echo "==> Precompiled aarch64 liboqs already exists at $CUSTOM_HOME/_oqs_arm64, skipping build."
                     return 0
-                elif has_liboqs "$HOME/_oqs"; then
-                    echo "==> Precompiled aarch64 liboqs already exists at $HOME/_oqs, skipping build."
+                elif has_liboqs "$CUSTOM_HOME/_oqs"; then
+                    echo "==> Precompiled aarch64 liboqs already exists at $CUSTOM_HOME/_oqs, skipping build."
                     return 0
                 fi
                 ;;
@@ -100,8 +106,8 @@ install_dependency() {
         sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
     fi
 
-    mkdir -p "$HOME/GitHub"
-    cd "$HOME/GitHub" || return 1
+    mkdir -p "$CUSTOM_HOME/GitHub"
+    cd "$CUSTOM_HOME/GitHub" || return 1
 
     # Clean clone if missing or re-fetching
     rm -rf liboqs
@@ -109,19 +115,19 @@ install_dependency() {
 
     case "$arch" in
         x86_64)
-            echo "Building native x86_64 into $HOME/_oqs..."
-            rm -rf liboqs/build "$HOME/_oqs"
+            echo "Building native x86_64 into $CUSTOM_HOME/_oqs..."
+            rm -rf liboqs/build "$CUSTOM_HOME/_oqs"
             cmake -S liboqs -B liboqs/build -GNinja \
               -DBUILD_SHARED_LIBS=ON \
               -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
               -DOQS_BUILD_ONLY_LIB=ON \
-              -DCMAKE_INSTALL_PREFIX="$HOME/_oqs"
+              -DCMAKE_INSTALL_PREFIX="$CUSTOM_HOME/_oqs"
             nice -n 19 cmake --build liboqs/build -j1
             cmake --install liboqs/build
 
             if [ "$cross_compile" = true ]; then
-                echo "Cross-compiling aarch64 into $HOME/_oqs_arm64..."
-                rm -rf liboqs/build "$HOME/_oqs_arm64"
+                echo "Cross-compiling aarch64 into $CUSTOM_HOME/_oqs_arm64..."
+                rm -rf liboqs/build "$CUSTOM_HOME/_oqs_arm64"
                 cmake -S liboqs -B liboqs/build -GNinja \
                   -DCMAKE_SYSTEM_NAME=Linux \
                   -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
@@ -130,20 +136,20 @@ install_dependency() {
                   -DOQS_USE_OPENSSL=OFF \
                   -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
                   -DOQS_BUILD_ONLY_LIB=ON \
-                  -DCMAKE_INSTALL_PREFIX="$HOME/_oqs_arm64"
+                  -DCMAKE_INSTALL_PREFIX="$CUSTOM_HOME/_oqs_arm64"
                 cmake --build liboqs/build -j"$(nproc)"
                 cmake --install liboqs/build
             fi
             ;;
         aarch64|arm64)
-            echo "Building native aarch64 into $HOME/_oqs..."
-            rm -rf liboqs/build "$HOME/_oqs"
+            echo "Building native aarch64 into $CUSTOM_HOME/_oqs..."
+            rm -rf liboqs/build "$CUSTOM_HOME/_oqs"
             cmake -S liboqs -B liboqs/build -GNinja \
               -DBUILD_SHARED_LIBS=ON \
               -DOQS_USE_OPENSSL=OFF \
               -DOQS_MINIMAL_BUILD="KEM_ml_kem_768;KEM_ml_kem_1024" \
               -DOQS_BUILD_ONLY_LIB=ON \
-              -DCMAKE_INSTALL_PREFIX="$HOME/_oqs"
+              -DCMAKE_INSTALL_PREFIX="$CUSTOM_HOME/_oqs"
             cmake --build liboqs/build -j"$(nproc)"
             cmake --install liboqs/build
             ;;
