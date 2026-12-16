@@ -26,3 +26,5 @@ dist/
 cipherEnv/
 Vault
 keys/
+*bak
+*kem
