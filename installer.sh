@@ -12,7 +12,8 @@ PYTHON_MODULE="lockerpy.locker"       # Python module entry point for python3 -m
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ -e /etc/main_user ]; then
-	CUSTOM_HOME=$(cat /etc/main_user)
+	MAIN_USER=$(cat /etc/main_user)
+	CUSTOM_HOME="/home/$MAIN_USER"
 else
 	CUSTOM_HOME="$HOME"
 fi
