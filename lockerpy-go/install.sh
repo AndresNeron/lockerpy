@@ -2,7 +2,7 @@
 # Installer for the Go build of locker (replaces the Python/virtualenv/liboqs installer).
 #
 #   ./install.sh                      build from source (needs Go) and install
-#   ./install.sh --cross              only build dist/locker-linux-{amd64,arm64} (for your cluster)
+#   ./install.sh --cross              only build dist/locker_x86 and dist/locker_aarm_64
 #   ./install.sh --binary FILE        install a prebuilt binary (no Go needed) <- cluster nodes
 #
 # Options:
@@ -15,6 +15,11 @@ set -euo pipefail
 APP_NAME="${APP_NAME:-locker}"
 PREFIX="${PREFIX:-/usr/local/bin}"
 MODE="build"; BINARY=""; ENV_SRC=""; INSTALL_ENV=1
+
+# Release binary names, one per architecture
+ARCHITECTURE="$(uname -m)"
+BIN_X86="locker_x86"            # linux/amd64  (uname -m: x86_64)
+BIN_ARM64="locker_aarm_64"      # linux/arm64  (uname -m: aarch64 / arm64)
 
 usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 die()   { echo "[x] $*" >&2; exit 1; }
@@ -51,8 +56,11 @@ CONFIG_DIR="${CONFIG_DIR:-$CUSTOM_HOME/.config/lockerpy}"
 SUDO=""
 if [ "$(id -u)" -ne 0 ] && { [ ! -w "$PREFIX" ] || [ "$MODE" = "binary-root" ]; }; then SUDO="sudo"; fi
 
-goarch() { case "$(uname -m)" in x86_64|amd64) echo amd64;; aarch64|arm64) echo arm64;;
-           *) die "unsupported architecture: $(uname -m)";; esac; }
+# Go architecture and release binary name for THIS machine
+goarch()     { case "$ARCHITECTURE" in x86_64|amd64) echo amd64;; aarch64|arm64) echo arm64;;
+               *) die "unsupported architecture: $ARCHITECTURE";; esac; }
+native_bin() { case "$ARCHITECTURE" in x86_64|amd64) echo "$BIN_X86";; aarch64|arm64) echo "$BIN_ARM64";;
+               *) die "unsupported architecture: $ARCHITECTURE";; esac; }
 
 build_one() {  # build_one GOOS GOARCH OUT
   local version; version="$(git -C "$GO_DIR" describe --tags --always --dirty 2>/dev/null || echo dev)"
@@ -72,10 +80,10 @@ need_go() {
 case "$MODE" in
   cross)
     need_go; mkdir -p "$GO_DIR/dist"
-    build_one linux amd64 "$GO_DIR/dist/$APP_NAME-linux-amd64"
-    build_one linux arm64 "$GO_DIR/dist/$APP_NAME-linux-arm64"
-    ( cd "$GO_DIR/dist" && sha256sum $APP_NAME-linux-* > SHA256SUMS )
-    info "Done. Copy the matching file to each node and run: ./install.sh --binary $APP_NAME-linux-<arch>"
+    build_one linux amd64 "$GO_DIR/dist/$BIN_X86"
+    build_one linux arm64 "$GO_DIR/dist/$BIN_ARM64"
+    ( cd "$GO_DIR/dist" && sha256sum "$BIN_X86" "$BIN_ARM64" > SHA256SUMS )
+    info "Done. Copy the matching file to each node and run: ./install.sh --binary <$BIN_X86|$BIN_ARM64>"
     info "Checksums: $GO_DIR/dist/SHA256SUMS"
     exit 0 ;;
   binary)
@@ -83,7 +91,7 @@ case "$MODE" in
     SRC_BIN="$BINARY" ;;
   build)
     need_go; mkdir -p "$GO_DIR/dist"
-    SRC_BIN="$GO_DIR/dist/$APP_NAME-linux-$(goarch)"
+    SRC_BIN="$GO_DIR/dist/$(native_bin)"
     build_one linux "$(goarch)" "$SRC_BIN" ;;
 esac
 
