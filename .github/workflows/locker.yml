@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: lockerpy-go/go.mod       # uses the "go 1.25" line
           cache-dependency-path: lockerpy-go/go.sum
@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: lockerpy-go/go.mod
           cache-dependency-path: lockerpy-go/go.sum
