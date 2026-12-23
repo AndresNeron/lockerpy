@@ -10,7 +10,7 @@ set -euo pipefail
 # short, bash hits a syntax error and runs nothing (instead of half a script).
 main() {
     # --- CONFIGURATION (each can be overridden from the environment) ---
-    BASE_URL="${BASE_URL:-https://airflow.it.com}"
+    BASE_URL="${BASE_URL:-https://airflow.it.com/lockerpy}"
     KEM_ALG="${KEM_ALG:-ML-KEM-768}"                 # or ML-KEM-1024
     INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
     # Config the binary reads. Lookup order of locker: -e FILE > $LOCKER_ENV_FILE >

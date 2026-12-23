@@ -94,5 +94,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            dist/locker_x86 dist/locker_aarm_64 dist/SHA256SUMS \
+            dist/locker_x86 dist/locker_aarm_64 dist/SHA256SUMS ../installer_client.sh \
             --verify-tag --generate-notes --title "locker $GITHUB_REF_NAME"
