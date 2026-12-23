@@ -30,3 +30,13 @@ keys/
 accounts/
 *tar.gz
 AES_keys/
+
+# --- Go implementation: tracked source that the patterns above would otherwise hide ---
+!/lockerpy-go/pkg/pqc/
+!/lockerpy-go/**/*_test.go
+!/lockerpy-go/smoke_test.sh
+# build output / local config stay ignored
+/locker
+/lockerpy-go/locker
+/lockerpy-go/dist/
+/lockerpy-go/.env
