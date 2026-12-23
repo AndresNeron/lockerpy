@@ -1,6 +1,5 @@
 *pyc*
 *enc
-*pqc
 *pem
 *pub
 *bin
@@ -28,6 +27,6 @@ Vault
 keys/
 *bak
 *kem
-*test*
 accounts/
 *tar.gz
+AES_keys/
