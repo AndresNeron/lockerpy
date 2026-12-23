@@ -1,0 +1,98 @@
+# .github/workflows/locker.yml
+name: locker
+
+on:
+  push:
+    branches: [main, go-implementation]
+    tags: ['v*']                      # pushing a tag like v0.1.0 publishes a release
+    paths:                            # (path filters are ignored for tag pushes)
+      - 'lockerpy-go/**'
+      - '.github/workflows/locker.yml'
+  pull_request:
+    paths:
+      - 'lockerpy-go/**'
+      - '.github/workflows/locker.yml'
+  workflow_dispatch:                  # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: read                      # least privilege; the release job raises it
+
+concurrency:                          # a newer push cancels the older run of the same branch
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+defaults:
+  run:
+    working-directory: lockerpy-go    # the Go module is not at the repo root
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: lockerpy-go/go.mod       # uses the "go 1.25" line
+          cache-dependency-path: lockerpy-go/go.sum
+
+      - name: go.sum must be committed
+        run: |
+          if [ ! -f go.sum ]; then
+            echo "go.sum is missing - run 'go mod tidy' and commit it"
+            exit 1
+          fi
+
+      - name: Verify dependencies
+        run: go mod verify
+
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          [ -z "$unformatted" ] || { echo "Not gofmt-formatted:"; echo "$unformatted"; exit 1; }
+
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -o locker ./cmd/locker
+
+      - name: End-to-end smoke test
+        if: hashFiles('lockerpy-go/smoke_test.sh') != ''
+        run: bash smoke_test.sh
+
+      - name: Known vulnerabilities (govulncheck)
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                 # needed to create the release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: lockerpy-go/go.mod
+          cache-dependency-path: lockerpy-go/go.sum
+
+      - name: Build static binaries
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          build() {   # build GOARCH OUTPUT_NAME
+            CGO_ENABLED=0 GOOS=linux GOARCH="$1" go build -trimpath \
+              -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o "dist/$2" ./cmd/locker
+          }
+          build amd64 locker_x86
+          build arm64 locker_aarm_64
+          (cd dist && sha256sum locker_x86 locker_aarm_64 > SHA256SUMS)
+          ./dist/locker_x86 -V        # the runner is x86_64, so this proves the binary runs
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/locker_x86 dist/locker_aarm_64 dist/SHA256SUMS \
+            --verify-tag --generate-notes --title "locker $GITHUB_REF_NAME"
